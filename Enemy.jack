@@ -1,0 +1,172 @@
+/**
+ * Enemy.jack
+ * Agente enemigo con IA basada en distancia Manhattan (heurística greedy).
+ *
+ * Lógica de persecución (greedy best-first simplificado):
+ *   En cada turno evalúa los 4 vecinos (arriba, abajo, izquierda, derecha).
+ *   Elige el vecino que minimice la distancia Manhattan al jugador.
+ *   Si ninguno es libre, se queda quieto.
+ *
+ * El enemigo se mueve cada MOVE_INTERVAL ticks del game loop para
+ * que la velocidad sea ajustable sin alterar la lógica.
+ */
+class Enemy {
+
+    field int row, col;         // posición en el grid
+    field Maze maze;            // referencia al laberinto
+    field int cellSize;
+    field int moveTimer;        // contador de ticks
+    field int moveInterval;     // ticks entre movimientos
+
+    /* ── Constructor ────────────────────────────────────────────── */
+    constructor Enemy new(Maze theMaze, int startRow, int startCol) {
+        let maze         = theMaze;
+        let row          = startRow;
+        let col          = startCol;
+        let cellSize     = maze.getCellSize();
+        let moveTimer    = 0;
+        let moveInterval = 8;   // el enemigo mueve 1 de cada 8 ticks
+        return this;
+    }
+
+    /* ── Getters ────────────────────────────────────────────────── */
+    method int getRow() { return row; }
+    method int getCol() { return col; }
+
+    /* ── Lógica de IA ───────────────────────────────────────────── */
+
+    /**
+     * Actualiza la posición del enemigo acercándose al jugador.
+     * @param playerRow  fila actual del jugador
+     * @param playerCol  columna actual del jugador
+     */
+    method void update(int playerRow, int playerCol) {
+        var int bestRow, bestCol, bestDist;
+        var int candRow, candCol, candDist;
+
+        let moveTimer = moveTimer + 1;
+        if (moveTimer < moveInterval) { return; }
+        let moveTimer = 0;
+
+        let bestRow  = row;
+        let bestCol  = col;
+        let bestDist = Enemy.manhattan(row, col, playerRow, playerCol);
+
+        // Evaluar vecino ARRIBA
+        let candRow = row - 1;
+        let candCol = col;
+        if (maze.isPassable(candRow, candCol)) {
+            let candDist = Enemy.manhattan(candRow, candCol, playerRow, playerCol);
+            if (candDist < bestDist) {
+                let bestDist = candDist;
+                let bestRow  = candRow;
+                let bestCol  = candCol;
+            }
+        }
+
+        // Evaluar vecino ABAJO
+        let candRow = row + 1;
+        let candCol = col;
+        if (maze.isPassable(candRow, candCol)) {
+            let candDist = Enemy.manhattan(candRow, candCol, playerRow, playerCol);
+            if (candDist < bestDist) {
+                let bestDist = candDist;
+                let bestRow  = candRow;
+                let bestCol  = candCol;
+            }
+        }
+
+        // Evaluar vecino IZQUIERDA
+        let candRow = row;
+        let candCol = col - 1;
+        if (maze.isPassable(candRow, candCol)) {
+            let candDist = Enemy.manhattan(candRow, candCol, playerRow, playerCol);
+            if (candDist < bestDist) {
+                let bestDist = candDist;
+                let bestRow  = candRow;
+                let bestCol  = candCol;
+            }
+        }
+
+        // Evaluar vecino DERECHA
+        let candRow = row;
+        let candCol = col + 1;
+        if (maze.isPassable(candRow, candCol)) {
+            let candDist = Enemy.manhattan(candRow, candCol, playerRow, playerCol);
+            if (candDist < bestDist) {
+                // bestDist no se necesita más, asignar directamente
+                let bestRow = candRow;
+                let bestCol = candCol;
+            }
+        }
+
+        // Aplicar movimiento si hubo cambio
+        if ((bestRow = row) & (bestCol = col)) {
+            // sin movimiento posible
+        } else {
+            do maze.drawCell(row, col); // borrar posición anterior
+            let row = bestRow;
+            let col = bestCol;
+        }
+        return;
+    }
+
+    /* ── Utilidad estática ──────────────────────────────────────── */
+
+    /**
+     * Calcula la distancia Manhattan entre dos celdas.
+     * |r1-r2| + |c1-c2|
+     */
+    function int manhattan(int r1, int c1, int r2, int c2) {
+        var int dr, dc;
+        let dr = r1 - r2;
+        let dc = c1 - c2;
+        if (dr < 0) { let dr = -dr; }
+        if (dc < 0) { let dc = -dc; }
+        return dr + dc;
+    }
+
+    /* ── Renderizado ────────────────────────────────────────────── */
+
+    /**
+     * Dibuja el sprite del enemigo: círculo (aproximado con
+     * rectángulo pequeño relleno de negro) en la celda actual.
+     */
+    /**
+     * Dibuja el sprite del enemigo: Carita mala negra con rasgos blancos.
+     */
+    method void draw() {
+        var int px, py, margin;
+        let px     = col * cellSize;
+        let py     = row * cellSize;
+        let margin = 3;
+
+        // Fondo negro de la cara mala
+        do Screen.setColor(true);
+        do Screen.drawRectangle(px + margin, py + margin,
+                                px + cellSize - margin - 1,
+                                py + cellSize - margin - 1);
+
+        // Rasgos en color blanco para que resalten sobre el negro
+        do Screen.setColor(false);
+
+        // Cejas enojadas \ /
+        do Screen.drawLine(px + 4, py + 5, px + 6, py + 6);
+        do Screen.drawLine(px + 8, py + 6, px + 10, py + 5);
+
+        // Ojos blancos
+        do Screen.drawRectangle(px + 5, py + 7, px + 6, py + 8);
+        do Screen.drawRectangle(px + 8, py + 7, px + 9, py + 8);
+
+        // Boca enojada (línea recta seria)
+        do Screen.drawLine(px + 6, py + 11, px + 8, py + 11);
+
+        return;
+    }
+
+    /* ── Destructor ─────────────────────────────────────────────── */
+    method void dispose() {
+        do Memory.deAlloc(this);
+        return;
+    }
+}
